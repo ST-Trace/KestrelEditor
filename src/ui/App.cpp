@@ -2,6 +2,7 @@
 
 #include "kestrel/async/Runtime.hpp"
 #include "kestrel/core/Session.hpp"
+#include "kestrel/core/TextLayout.hpp"
 #include "kestrel/core/Utf8.hpp"
 #include "kestrel/core/View.hpp"
 #include "kestrel/script/ScriptRuntime.hpp"
@@ -29,6 +30,7 @@ constexpr int kBottomRows = 2;
 constexpr char32_t kCtrlC = 0x03;
 constexpr char32_t kCtrlQ = 0x11;
 constexpr char32_t kCtrlS = 0x13;
+constexpr char32_t kCtrlV = 0x16;
 
 auto MapEvent(const ftxui::Event& event) -> Core::InputEvent {
     using Core::Key;
@@ -84,31 +86,71 @@ auto MapEvent(const ftxui::Event& event) -> Core::InputEvent {
     return {};
 }
 
-/// Render the visible window of one line, drawing the caret as an inverted
-/// cell. Columns are codepoints, so multi-byte text is split at a real
-/// character boundary instead of inside a UTF-8 sequence.
-auto RenderLine(const std::string& line, std::size_t firstColumn, std::size_t cursorColumn,
-                bool caret) -> ftxui::Element {
-    const auto startByte = Core::ByteOffsetAt(line, firstColumn);
-    if (!caret) {
-        return ftxui::text(line.substr(startByte));
+struct LineStyle {
+    std::size_t firstColumn{0};
+    std::size_t cursorColumn{0};
+    bool caret{false};
+    bool hasSelection{false};
+    std::size_t selectionBegin{0};
+    /// Inclusive, in codepoints of the unexpanded line.
+    std::size_t selectionEnd{0};
+};
+
+/// Draw one line: tabs are expanded first, then the display text is cut at the
+/// caret and the selection edges so each segment can carry its own decoration.
+/// Columns are codepoints, so multi-byte text is split at a real character
+/// boundary instead of inside a UTF-8 sequence.
+auto RenderLine(const Core::ExpandedLine& expanded, const LineStyle& style) -> ftxui::Element {
+    const auto count = expanded.offsets.empty() ? std::size_t{0} : expanded.offsets.size() - 1;
+    const auto first = std::min(style.firstColumn, count);
+    const auto caretColumn = std::min(style.cursorColumn, count);
+    const auto selectionEnd =
+        std::min(style.selectionEnd, (count == 0) ? std::size_t{0} : count - 1);
+
+    std::vector<std::size_t> cuts{first};
+    if (style.caret) {
+        cuts.push_back(caretColumn);
+        cuts.push_back(std::min(caretColumn + 1, count));
+    }
+    if (style.hasSelection) {
+        cuts.push_back(std::min(style.selectionBegin, count));
+        cuts.push_back(std::min(selectionEnd + 1, count));
+    }
+    cuts.push_back(count);
+
+    std::sort(cuts.begin(), cuts.end());
+    cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+
+    ftxui::Elements segments;
+    for (std::size_t index = 0; index + 1 < cuts.size(); ++index) {
+        const auto begin = cuts[index];
+        const auto end = cuts[index + 1];
+        if (begin >= end) {
+            continue;
+        }
+
+        const auto byteBegin = expanded.offsets[begin];
+        const auto byteEnd = expanded.offsets[end];
+        auto element = ftxui::text(expanded.text.substr(byteBegin, byteEnd - byteBegin));
+
+        if (style.hasSelection && begin >= style.selectionBegin && begin <= selectionEnd) {
+            element = element | ftxui::bgcolor(ftxui::Color::GrayDark);
+        }
+        if (style.caret && caretColumn >= begin && caretColumn < end) {
+            element = element | ftxui::inverted;
+        }
+        segments.push_back(element);
     }
 
-    const auto caretByte = Core::ByteOffsetAt(line, cursorColumn);
-    if (caretByte < startByte) {
-        return ftxui::text(line.substr(startByte));
+    // The caret parked past the last character still needs a cell to sit on.
+    if (style.caret && caretColumn >= count) {
+        segments.push_back(ftxui::text(" ") | ftxui::inverted);
     }
 
-    const auto caretLength = Core::CodepointLength(line, caretByte);
-    const auto before = line.substr(startByte, caretByte - startByte);
-    const auto at = (caretLength == 0) ? std::string{" "} : line.substr(caretByte, caretLength);
-    const auto after = (caretLength == 0) ? std::string{} : line.substr(caretByte + caretLength);
-
-    return ftxui::hbox({
-        ftxui::text(before),
-        ftxui::text(at) | ftxui::inverted,
-        ftxui::text(after),
-    });
+    if (segments.empty()) {
+        return ftxui::text("");
+    }
+    return ftxui::hbox(std::move(segments));
 }
 
 } // namespace
@@ -121,7 +163,8 @@ struct App::Impl {
           _registry(registry),
           _engines(std::move(scriptEngines)),
           _screen(ftxui::ScreenInteractive::Fullscreen()) {
-        // Ctrl-C must not kill the editor silently: it maps to Escape instead.
+        // Ctrl-C is a copy key here, and a stray one must never kill the editor
+        // with unsaved work, so the terminal default is disabled either way.
         _screen.ForceHandleCtrlC(false);
     }
 
@@ -136,6 +179,7 @@ struct App::Impl {
     }
 
     [[nodiscard]] auto Render() -> ftxui::Element;
+    [[nodiscard]] auto RenderRow(std::size_t rowIndex, int gutter) -> ftxui::Element;
     auto HandleEvent(const ftxui::Event& event) -> bool;
     void ReportViewport(std::size_t rows, std::size_t columns);
     [[nodiscard]] auto EngineSummary() const -> std::string;
@@ -173,6 +217,46 @@ void App::Impl::ReportViewport(std::size_t rows, std::size_t columns) {
     _runtime.Post([this, rows, columns] { _session.SetViewport(rows, columns); });
 }
 
+auto App::Impl::RenderRow(std::size_t rowIndex, int gutter) -> ftxui::Element {
+    const auto number = std::format("{:>{}} ", rowIndex + 1U, gutter - 1);
+
+    if (rowIndex >= _view.lines.size()) {
+        return ftxui::hbox({
+            ftxui::text(number) | ftxui::dim,
+            ftxui::text("~") | ftxui::dim,
+        });
+    }
+
+    const auto expanded = Core::ExpandLine(_view.lines[rowIndex]);
+    const auto count = expanded.offsets.empty() ? std::size_t{0} : expanded.offsets.size() - 1;
+
+    LineStyle style{
+        .firstColumn = _view.firstColumn,
+        .cursorColumn = _view.cursor.column,
+        .caret = rowIndex == _view.cursor.row && _view.editorMode != Core::Mode::Command,
+    };
+
+    if (_view.hasSelection && rowIndex >= _view.selectionBegin.row &&
+        rowIndex <= _view.selectionEnd.row) {
+        style.hasSelection = true;
+        if (_view.selectionLinewise) {
+            style.selectionBegin = 0;
+            style.selectionEnd = count;
+        } else {
+            style.selectionBegin =
+                (rowIndex == _view.selectionBegin.row) ? _view.selectionBegin.column : 0;
+            style.selectionEnd = (rowIndex == _view.selectionEnd.row)
+                                     ? _view.selectionEnd.column
+                                     : (count == 0 ? 0 : count - 1);
+        }
+    }
+
+    return ftxui::hbox({
+        ftxui::text(number) | ftxui::dim,
+        RenderLine(expanded, style),
+    });
+}
+
 auto App::Impl::Render() -> ftxui::Element {
     const int totalRows = std::max(3, _screen.dimy());
     const int totalColumns = std::max(20, _screen.dimx());
@@ -191,24 +275,8 @@ auto App::Impl::Render() -> ftxui::Element {
 
     ftxui::Elements rows;
     rows.reserve(static_cast<std::size_t>(textRows));
-
     for (int offset = 0; offset < textRows; ++offset) {
-        const auto rowIndex = _view.firstRow + static_cast<std::size_t>(offset);
-        const auto number = std::format("{:>{}} ", rowIndex + 1U, gutter - 1);
-
-        if (rowIndex >= _view.lines.size()) {
-            rows.push_back(ftxui::hbox({
-                ftxui::text(number) | ftxui::dim,
-                ftxui::text("~") | ftxui::dim,
-            }));
-            continue;
-        }
-
-        const bool caret = rowIndex == _view.cursor.row;
-        rows.push_back(ftxui::hbox({
-            ftxui::text(number) | ftxui::dim,
-            RenderLine(_view.lines[rowIndex], _view.firstColumn, _view.cursor.column, caret),
-        }));
+        rows.push_back(RenderRow(_view.firstRow + static_cast<std::size_t>(offset), gutter));
     }
 
     auto modeElement = ftxui::text(std::format(" {} ", Core::ModeName(_view.editorMode))) |
@@ -255,7 +323,11 @@ auto App::Impl::HandleEvent(const ftxui::Event& event) -> bool {
             const auto code = static_cast<char32_t>(
                 static_cast<unsigned char>(characters.front()));
             if (code == kCtrlC) {
-                _runtime.Post([this] { _session.Dispatch({.kind = Core::Key::Escape}); });
+                _runtime.Post([this] { _session.Dispatch({.kind = Core::Key::Copy}); });
+                return true;
+            }
+            if (code == kCtrlV) {
+                _runtime.Post([this] { _session.Dispatch({.kind = Core::Key::Paste}); });
                 return true;
             }
             if (code == kCtrlS) {

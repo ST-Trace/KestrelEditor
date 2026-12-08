@@ -8,6 +8,7 @@
 #include "kestrel/core/View.hpp"
 #include "kestrel/lsp/Protocol.hpp"
 #include "kestrel/ops/Registry.hpp"
+#include "kestrel/platform/Clipboard.hpp"
 #include "kestrel/platform/Log.hpp"
 #include "kestrel/script/ScriptRuntime.hpp"
 #include "kestrel/ui/App.hpp"
@@ -190,6 +191,74 @@ auto RunEditingChecks(Async::Runtime& runtime, Core::Session& session) -> asio::
     const bool onFirstLine = session.Snapshot().cursor.row == 0U;
     expect("normal: G / gg jump to the last / first line", onLastLine && onFirstLine,
            std::format("last={} first={}", onLastLine, onFirstLine));
+
+    // Word motions and counts.
+    session.SetText("one two three\nfour five");
+    TypeText(session, U"w");
+    {
+        const auto cursor = session.Snapshot().cursor;
+        expect("normal: w jumps to the next word", cursor.row == 0 && cursor.column == 4,
+               std::format("row={} column={}", cursor.row + 1, cursor.column + 1));
+    }
+
+    TypeText(session, U"dw");
+    expect("normal: dw deletes through the next word", session.Text() == "one three\nfour five",
+           session.Text());
+
+    session.SetText("l1\nl2\nl3\nl4");
+    TypeText(session, U"3dd");
+    expect("normal: 3dd deletes three lines", session.Text() == "l4", session.Text());
+
+    // Visual selection: the anchor is set on entry, the cursor drives the edge.
+    session.SetText("abcdef");
+    TypeText(session, U"vll");
+    const auto selectionState = session.Snapshot();
+    const bool selecting = selectionState.hasSelection && !selectionState.selectionLinewise &&
+                           selectionState.selectionBegin.row == 0 &&
+                           selectionState.selectionBegin.column == 0 &&
+                           selectionState.selectionEnd.row == 0 &&
+                           selectionState.selectionEnd.column == 2;
+    TypeText(session, U"d");
+    expect("visual: v + ll + d deletes the selection", selecting && session.Text() == "def",
+           session.Text());
+
+    session.SetText("alpha\nbeta");
+    TypeText(session, U"yy");
+    TypeText(session, U"p");
+    expect("normal: yy + p duplicates the current line", session.Text() == "alpha\nalpha\nbeta",
+           session.Text());
+
+    // Tabs stay real characters in the buffer; only the renderer expands them.
+    session.SetText("");
+    TypeText(session, U"i");
+    Press(session, Core::Key::Tab);
+    TypeText(session, U"x");
+    Press(session, Core::Key::Escape);
+    expect("insert: Tab stores a real tab character", session.Text() == "\tx", session.Text());
+
+    // Clipboard: Ctrl-C / Ctrl-V round-trip through the system clipboard, so the
+    // probe saves and restores whatever the user had on it.
+    const auto previousClipboard = Platform::ReadClipboardText();
+
+    const bool stored = Platform::WriteClipboardText("kestrel clipboard probe");
+    expect("clipboard: UTF-8 round-trip through the system clipboard",
+           stored && Platform::ReadClipboardText() == "kestrel clipboard probe",
+           Platform::ReadClipboardText());
+
+    session.SetText("");
+    TypeText(session, U"i");
+    Press(session, Core::Key::Paste);
+    Press(session, Core::Key::Escape);
+    expect("clipboard: Ctrl-V pastes into insert mode",
+           session.Text() == "kestrel clipboard probe", session.Text());
+
+    session.SetText("copy this line");
+    Press(session, Core::Key::Copy);
+    expect("clipboard: Ctrl-C copies the current line",
+           Platform::ReadClipboardText() == "copy this line\n", Platform::ReadClipboardText());
+
+    // Put the user's own clipboard content back; the probe is over.
+    (void)Platform::WriteClipboardText(previousClipboard);
 
     // Command line: refusal on a modified buffer, then a clean quit.
     bool quitRequested = false;

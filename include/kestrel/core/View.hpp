@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -7,7 +8,15 @@
 
 namespace Kestrel::Core {
 
-enum class Mode : std::uint8_t { Normal, Insert, Command };
+enum class Mode : std::uint8_t {
+    Normal,
+    Insert,
+    Command,
+    /// Character-wise selection, entered with `v`.
+    Visual,
+    /// Line-wise selection, entered with `V`.
+    VisualLine,
+};
 
 [[nodiscard]] constexpr auto ModeName(Mode mode) noexcept -> const char* {
     switch (mode) {
@@ -17,6 +26,10 @@ enum class Mode : std::uint8_t { Normal, Insert, Command };
             return "INSERT";
         case Mode::Command:
             return "COMMAND";
+        case Mode::Visual:
+            return "VISUAL";
+        case Mode::VisualLine:
+            return "V-LINE";
     }
     return "NORMAL";
 }
@@ -41,6 +54,10 @@ enum class Key : std::uint8_t {
     Save,
     /// Front-end shortcut for `:q!`.
     Quit,
+    /// Front-end shortcut for a clipboard copy (Ctrl-C).
+    Copy,
+    /// Front-end shortcut for a clipboard paste (Ctrl-V).
+    Paste,
 };
 
 /// A front-end agnostic input event. The FTXUI layer decodes its UTF-8 event
@@ -57,6 +74,8 @@ struct InputEvent {
 struct CursorPosition {
     std::size_t row{0};
     std::size_t column{0};
+
+    auto operator<=>(const CursorPosition&) const = default;
 };
 
 /// Immutable snapshot handed from the engine strand to the UI thread. The
@@ -75,6 +94,13 @@ struct ViewState {
     /// front-end stays dumb.
     std::size_t firstRow{0};
     std::size_t firstColumn{0};
+
+    /// Selection carried by Mode::Visual / Mode::VisualLine. `begin` and `end`
+    /// are inclusive cells; for a line-wise selection only the rows matter.
+    bool hasSelection{false};
+    bool selectionLinewise{false};
+    CursorPosition selectionBegin;
+    CursorPosition selectionEnd;
 };
 
 } // namespace Kestrel::Core

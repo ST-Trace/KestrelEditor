@@ -58,31 +58,34 @@ auto ByteOffsetAt(std::string_view text, std::size_t index) noexcept -> std::siz
     return offset;
 }
 
+auto CodepointAt(std::string_view text, std::size_t byteOffset) noexcept -> char32_t {
+    if (byteOffset >= text.size()) {
+        return 0;
+    }
+
+    const auto length = CodepointLength(text, byteOffset);
+    const auto lead = static_cast<unsigned char>(text[byteOffset]);
+
+    if (length == 1) {
+        return (lead < 0x80U) ? static_cast<char32_t>(lead) : kReplacement;
+    }
+
+    char32_t codepoint = static_cast<char32_t>(lead & (0x7FU >> length));
+    for (std::size_t index = 1; index < length; ++index) {
+        codepoint = static_cast<char32_t>(
+            (codepoint << 6) | (static_cast<unsigned char>(text[byteOffset + index]) & 0x3FU));
+    }
+    return codepoint;
+}
+
 auto DecodeUtf8(std::string_view text) -> std::u32string {
     std::u32string result;
     result.reserve(CodepointCount(text));
 
     std::size_t offset = 0;
     while (offset < text.size()) {
-        const auto length = CodepointLength(text, offset);
-        const auto lead = static_cast<unsigned char>(text[offset]);
-
-        char32_t codepoint = kReplacement;
-        if (length == 1) {
-            if (lead < 0x80U) {
-                codepoint = lead;
-            }
-        } else {
-            codepoint = static_cast<char32_t>(lead & (0x7FU >> length));
-            for (std::size_t index = 1; index < length; ++index) {
-                codepoint = static_cast<char32_t>(
-                    (codepoint << 6) |
-                    (static_cast<unsigned char>(text[offset + index]) & 0x3FU));
-            }
-        }
-
-        result.push_back(codepoint);
-        offset += length == 0 ? 1 : length;
+        result.push_back(CodepointAt(text, offset));
+        offset += CodepointLength(text, offset);
     }
     return result;
 }

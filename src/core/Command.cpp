@@ -18,7 +18,8 @@ auto Trim(std::string_view text) -> std::string_view {
 } // namespace
 
 auto HelpText() -> std::string_view {
-    return "i/a/o/O insert | h j k l move | x delete | dd delete line | gg/G top/bottom | "
+    return "i a I A o O insert | h j k l move | w b e words | 0 ^ $ line | gg G buffer | "
+           "v V select, y d c act | x dd | p P paste | Ctrl-C copy | Ctrl-V paste | "
            ": command | Ctrl-S write | Ctrl-Q quit";
 }
 

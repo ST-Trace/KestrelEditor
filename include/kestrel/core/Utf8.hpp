@@ -20,6 +20,10 @@ namespace Kestrel::Core {
 /// Byte offset of the codepoint at `index`, clamped to text.size().
 [[nodiscard]] auto ByteOffsetAt(std::string_view text, std::size_t index) noexcept -> std::size_t;
 
+/// Decode the single codepoint starting at `byteOffset`; U+FFFD for malformed
+/// input and 0 past the end.
+[[nodiscard]] auto CodepointAt(std::string_view text, std::size_t byteOffset) noexcept -> char32_t;
+
 [[nodiscard]] auto DecodeUtf8(std::string_view text) -> std::u32string;
 
 void AppendUtf8(std::string& target, char32_t codepoint);

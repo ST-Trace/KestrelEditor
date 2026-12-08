@@ -92,6 +92,8 @@ add_library(kestrel_core STATIC
     src/async/Runtime.cpp
     src/async/FileIO.cpp
     src/core/Utf8.cpp
+    src/core/Motion.cpp
+    src/core/TextLayout.cpp
     src/core/TextBuffer.cpp
     src/core/Command.cpp
     src/core/Session.cpp
@@ -102,6 +104,7 @@ add_library(kestrel_core STATIC
     src/lsp/Protocol.cpp
     src/ui/App.cpp
     src/platform/Log.cpp
+    src/platform/Clipboard.cpp
 )
 add_library(Kestrel::core ALIAS kestrel_core)
 

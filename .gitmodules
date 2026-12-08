@@ -22,3 +22,6 @@
 [submodule "thirdparty/quill"]
 	path = thirdparty/quill
 	url = https://github.com/odygrd/quill
+[submodule "thirdparty/crt-clangreflecttool"]
+	path = thirdparty/crt-clangreflecttool
+	url = https://github.com/ST-Trace/CRT-ClangReflectTool

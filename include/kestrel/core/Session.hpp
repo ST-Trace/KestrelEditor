@@ -130,6 +130,7 @@ private:
     // --- registers and the clipboard
     [[nodiscard]] auto ExtractSelection(const Selection& selection) const -> Register;
     void EraseSelection(const Selection& selection);
+    [[nodiscard]] auto ClipboardRegister() const -> Register;
     void CopyToClipboard();
     void PasteFromClipboard(bool before);
     void PasteRegister(const Register& source, bool before, std::size_t count);

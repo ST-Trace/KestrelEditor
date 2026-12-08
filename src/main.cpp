@@ -252,6 +252,12 @@ auto RunEditingChecks(Async::Runtime& runtime, Core::Session& session) -> asio::
     expect("clipboard: Ctrl-V pastes into insert mode",
            session.Text() == "kestrel clipboard probe", session.Text());
 
+    session.SetText("abcdef");
+    TypeText(session, U"llvl");
+    Press(session, Core::Key::Paste);
+    expect("clipboard: Ctrl-V replaces the visual selection",
+           session.Text() == "abkestrel clipboard probeef", session.Text());
+
     session.SetText("copy this line");
     Press(session, Core::Key::Copy);
     expect("clipboard: Ctrl-C copies the current line",

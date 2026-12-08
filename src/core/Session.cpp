@@ -147,12 +147,16 @@ void Session::Dispatch(const InputEvent& event) {
             SpawnWrite(_filePath, false);
             return;
         case Key::Copy:
-            CopyToClipboard();
+            if (_mode != Mode::Command) {
+                CopyToClipboard();
+            }
             break;
         case Key::Paste:
             // In insert mode the caret is already an insertion point, so the
             // text belongs at the caret; in normal mode `p` pastes after it.
-            PasteFromClipboard(_mode == Mode::Insert);
+            if (_mode != Mode::Command) {
+                PasteFromClipboard(_mode == Mode::Insert);
+            }
             break;
         default:
             switch (_mode) {
@@ -941,13 +945,10 @@ void Session::CopyToClipboard() {
     _status = "1 line copied";
 }
 
-void Session::PasteFromClipboard(bool before) {
+auto Session::ClipboardRegister() const -> Register {
     auto text = Platform::ReadClipboardText();
     if (text.empty()) {
-        // Without a system clipboard (or with an empty one) Ctrl-V still pastes
-        // whatever was yanked or deleted last.
-        PasteRegister(_register, before, 1);
-        return;
+        return _register;
     }
 
     Register external{.text = std::move(text), .linewise = false};
@@ -957,7 +958,29 @@ void Session::PasteFromClipboard(bool before) {
         // more line breaks is ordinary multi-line text.
         external.linewise = external.text.find('\n') == std::string::npos;
     }
-    PasteRegister(external, before, 1);
+    return external;
+}
+
+void Session::PasteFromClipboard(bool before) {
+    const auto source = ClipboardRegister();
+    if (source.Empty() && !source.linewise) {
+        // Without a system clipboard (or with an empty one) the internal
+        // register is all there is to paste.
+        _status = "E: register is empty";
+        return;
+    }
+
+    // Pasting over a selection replaces it, the way visual mode does in Vim.
+    if (_mode == Mode::Visual || _mode == Mode::VisualLine) {
+        const auto selection = CurrentSelection();
+        SetMode(Mode::Normal);
+        EraseSelection(selection);
+        _cursor = ClampPosition(selection.from);
+        PasteRegister(source, true, 1);
+        return;
+    }
+
+    PasteRegister(source, before, 1);
 }
 
 void Session::PasteRegister(const Register& source, bool before, std::size_t count) {

@@ -89,17 +89,19 @@ add_subdirectory(thirdparty)
 #   platform/ logging (quill) and platform plumbing
 # ---------------------------------------------------------------------------
 add_library(kestrel_core STATIC
-    src/async/runtime.cpp
-    src/async/file.cpp
-    src/core/buffer.cpp
-    src/core/session.cpp
-    src/ops/registry.cpp
-    src/ops/builtin.cpp
-    src/script/engines.cpp
-    src/config/config.cpp
-    src/lsp/protocol.cpp
-    src/ui/app.cpp
-    src/platform/log.cpp
+    src/async/Runtime.cpp
+    src/async/FileIO.cpp
+    src/core/Utf8.cpp
+    src/core/TextBuffer.cpp
+    src/core/Command.cpp
+    src/core/Session.cpp
+    src/ops/Registry.cpp
+    src/ops/Builtin.cpp
+    src/script/Engines.cpp
+    src/config/Config.cpp
+    src/lsp/Protocol.cpp
+    src/ui/App.cpp
+    src/platform/Log.cpp
 )
 add_library(Kestrel::core ALIAS kestrel_core)
 

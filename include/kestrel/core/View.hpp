@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace Kestrel::Core {
+
+enum class Mode : std::uint8_t { Normal, Insert, Command };
+
+[[nodiscard]] constexpr auto ModeName(Mode mode) noexcept -> const char* {
+    switch (mode) {
+        case Mode::Normal:
+            return "NORMAL";
+        case Mode::Insert:
+            return "INSERT";
+        case Mode::Command:
+            return "COMMAND";
+    }
+    return "NORMAL";
+}
+
+enum class Key : std::uint8_t {
+    None,
+    Character,
+    Escape,
+    Enter,
+    Tab,
+    Backspace,
+    Delete,
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    /// Front-end shortcut for `:w`.
+    Save,
+    /// Front-end shortcut for `:q!`.
+    Quit,
+};
+
+/// A front-end agnostic input event. The FTXUI layer decodes its UTF-8 event
+/// into codepoints, so the core never deals with terminal encodings.
+struct InputEvent {
+    Key kind{Key::None};
+    /// Key::Character only: one or more codepoints (an input method may deliver
+    /// a whole cluster at once).
+    std::u32string text;
+};
+
+/// Cursor position. `row` is a line index, `column` counts codepoints rather
+/// than bytes, so multi-byte text moves one cell per key like in the front-end.
+struct CursorPosition {
+    std::size_t row{0};
+    std::size_t column{0};
+};
+
+/// Immutable snapshot handed from the engine strand to the UI thread. The
+/// front-end renders only from this: it never reads the editor's live state.
+struct ViewState {
+    std::vector<std::string> lines;
+    CursorPosition cursor;
+    Mode editorMode{Mode::Normal};
+    std::string fileName;
+    /// Transient message (errors, write confirmations).
+    std::string status;
+    /// Text typed after `:` while Mode::Command is active.
+    std::string commandLine;
+    bool modified{false};
+    /// Scroll origin, kept in sync with the cursor by the session so the
+    /// front-end stays dumb.
+    std::size_t firstRow{0};
+    std::size_t firstColumn{0};
+};
+
+} // namespace Kestrel::Core

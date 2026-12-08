@@ -1,0 +1,60 @@
+#include "kestrel/core/Command.hpp"
+
+#include <format>
+
+namespace Kestrel::Core {
+
+namespace {
+
+auto Trim(std::string_view text) -> std::string_view {
+    const auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string_view::npos) {
+        return {};
+    }
+    const auto last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+} // namespace
+
+auto HelpText() -> std::string_view {
+    return "i/a/o/O insert | h j k l move | x delete | dd delete line | gg/G top/bottom | "
+           ": command | Ctrl-S write | Ctrl-Q quit";
+}
+
+auto ParseCommand(std::string_view line) -> Command {
+    auto body = Trim(line);
+    if (!body.empty() && body.front() == ':') {
+        body = Trim(body.substr(1));
+    }
+    if (body.empty()) {
+        return {};
+    }
+
+    const auto split = body.find_first_of(" \t");
+    const auto token = body.substr(0, split);
+    const auto rest = (split == std::string_view::npos) ? std::string_view{} : Trim(body.substr(split));
+
+    if (token == "q" || token == "quit") {
+        return {.kind = CommandKind::Quit};
+    }
+    if (token == "q!") {
+        return {.kind = CommandKind::ForceQuit};
+    }
+    if (token == "w" || token == "write" || token == "w!") {
+        return {.kind = CommandKind::Write, .argument = std::string{rest}};
+    }
+    if (token == "wq" || token == "x" || token == "xit") {
+        return {.kind = CommandKind::WriteQuit, .argument = std::string{rest}};
+    }
+    if (token == "wq!" || token == "x!") {
+        return {.kind = CommandKind::WriteQuitForce, .argument = std::string{rest}};
+    }
+    if (token == "help" || token == "h") {
+        return {.kind = CommandKind::Help};
+    }
+
+    return {.error = std::format("E492: Not an editor command: {}", body)};
+}
+
+} // namespace Kestrel::Core

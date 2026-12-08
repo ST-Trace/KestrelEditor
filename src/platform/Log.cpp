@@ -1,4 +1,4 @@
-#include "kestrel/platform/log.hpp"
+#include "kestrel/platform/Log.hpp"
 
 #include <quill/Backend.h>
 #include <quill/Frontend.h>
@@ -8,9 +8,9 @@
 #include <system_error>
 #include <utility>
 
-namespace kestrel::platform {
+namespace Kestrel::Platform {
 
-auto default_log_path() -> std::filesystem::path {
+auto DefaultLogPath() -> std::filesystem::path {
     std::error_code error;
     auto directory = std::filesystem::temp_directory_path(error);
     if (error) {
@@ -19,15 +19,15 @@ auto default_log_path() -> std::filesystem::path {
     return directory / "kestrel" / "kestrel.log";
 }
 
-void start_logging(const std::filesystem::path& log_file) {
+void StartLogging(const std::filesystem::path& logFile) {
     std::error_code error;
-    if (log_file.has_parent_path()) {
-        std::filesystem::create_directories(log_file.parent_path(), error);
+    if (logFile.has_parent_path()) {
+        std::filesystem::create_directories(logFile.parent_path(), error);
     }
 
     quill::Backend::start();
 
-    auto sink = quill::Frontend::create_or_get_sink<quill::FileSink>(log_file, [] {
+    auto sink = quill::Frontend::create_or_get_sink<quill::FileSink>(logFile, [] {
         quill::FileSinkConfig config;
         config.set_open_mode('w');
         config.set_filename_append_option(quill::FilenameAppendOption::None);
@@ -35,11 +35,11 @@ void start_logging(const std::filesystem::path& log_file) {
     }());
 
     auto* logger = quill::Frontend::create_or_get_logger("kestrel", std::move(sink));
-    LOG_INFO(logger, "logging started at {}", log_file.string());
+    LOG_INFO(logger, "logging started at {}", logFile.string());
 }
 
-void stop_logging() {
+void StopLogging() {
     quill::Backend::stop();
 }
 
-} // namespace kestrel::platform
+} // namespace Kestrel::Platform

@@ -6,9 +6,9 @@
 #define KESTREL_VERSION "0.0.0"
 #endif
 
-namespace kestrel {
+namespace Kestrel {
 
 inline constexpr std::string_view kVersion = KESTREL_VERSION;
 inline constexpr std::string_view kProgramName = "KestrelEditor";
 
-} // namespace kestrel
+} // namespace Kestrel

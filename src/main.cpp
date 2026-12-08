@@ -1,42 +1,46 @@
-#include "kestrel/async/runtime.hpp"
-#include "kestrel/config/config.hpp"
-#include "kestrel/core/session.hpp"
-#include "kestrel/lsp/protocol.hpp"
-#include "kestrel/ops/registry.hpp"
-#include "kestrel/platform/log.hpp"
-#include "kestrel/script/runtime.hpp"
-#include "kestrel/ui/app.hpp"
-#include "kestrel/version.hpp"
+#include "kestrel/Version.hpp"
+#include "kestrel/async/FileIO.hpp"
+#include "kestrel/async/Runtime.hpp"
+#include "kestrel/config/Config.hpp"
+#include "kestrel/core/Command.hpp"
+#include "kestrel/core/Session.hpp"
+#include "kestrel/core/Utf8.hpp"
+#include "kestrel/core/View.hpp"
+#include "kestrel/lsp/Protocol.hpp"
+#include "kestrel/ops/Registry.hpp"
+#include "kestrel/platform/Log.hpp"
+#include "kestrel/script/ScriptRuntime.hpp"
+#include "kestrel/ui/App.hpp"
 
 #include <quill/Frontend.h>
 #include <quill/LogMacros.h>
 
 #include <array>
-#include <cstdio>
+#include <chrono>
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <print>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
-using namespace kestrel;
-
 namespace {
 
-struct cli_options {
+using namespace Kestrel;
+
+struct CliOptions {
     std::filesystem::path file;
     std::filesystem::path config;
-    bool show_help{false};
-    bool show_version{false};
-    bool show_engines{false};
-    bool self_test{false};
+    bool showHelp{false};
+    bool showVersion{false};
+    bool showEngines{false};
+    bool selfTest{false};
 };
 
-void print_usage() {
+void PrintUsage() {
     std::println("usage: KestrelEditor [options] [file]");
     std::println();
     std::println("options:");
@@ -47,20 +51,20 @@ void print_usage() {
     std::println("  -c, --config PATH  read settings from PATH (JSON)");
 }
 
-auto parse_cli(int argc, char** argv) -> cli_options {
-    cli_options options;
+auto ParseCli(int argc, char** argv) -> CliOptions {
+    CliOptions options;
 
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument{argv[index]};
 
         if (argument == "-h" || argument == "--help") {
-            options.show_help = true;
+            options.showHelp = true;
         } else if (argument == "-v" || argument == "--version") {
-            options.show_version = true;
+            options.showVersion = true;
         } else if (argument == "-e" || argument == "--engines") {
-            options.show_engines = true;
+            options.showEngines = true;
         } else if (argument == "--selftest") {
-            options.self_test = true;
+            options.selfTest = true;
         } else if (argument == "-c" || argument == "--config") {
             if (index + 1 >= argc) {
                 throw std::invalid_argument("--config expects a path");
@@ -76,7 +80,7 @@ auto parse_cli(int argc, char** argv) -> cli_options {
     return options;
 }
 
-void print_engines(const std::vector<script::engine_info>& engines) {
+void PrintEngines(const std::vector<Script::EngineInfo>& engines) {
     std::println("embedded scripting engines:");
     for (const auto& engine : engines) {
         std::println("  {:<10} {:<12} {}", engine.name,
@@ -86,28 +90,177 @@ void print_engines(const std::vector<script::engine_info>& engines) {
 
 /// Exercises the op layer through its coroutine interface -- exactly the way a
 /// script runtime will call it.
-auto exercise_ops(ops::registry& registry, core::session& session) -> asio::awaitable<std::string> {
-    ops::op_context context{session};
+auto ExerciseOps(Ops::OpRegistry& registry, Core::Session& session) -> asio::awaitable<std::string> {
+    Ops::OpContext context{session};
 
     const std::array<std::string, 1> text{std::string{"alpha\nbeta\ngamma"}};
-    if (const auto result = co_await registry.invoke(context, "editor.replace_all", text);
+    if (const auto result = co_await registry.Invoke(context, "editor.replace_all", text);
         !result.ok) {
         co_return result.error;
     }
 
-    const auto read_back = co_await registry.invoke(context, "editor.text", {});
-    if (!read_back.ok) {
-        co_return read_back.error;
+    const auto readBack = co_await registry.Invoke(context, "editor.text", {});
+    if (!readBack.ok) {
+        co_return readBack.error;
     }
 
-    co_return read_back.value;
+    co_return readBack.value;
 }
 
-auto run_self_test(async::runtime& runtime, core::session& session, ops::registry& registry,
-                   const std::vector<script::engine_info>& engines) -> int {
+// ---------------------------------------------------------------------------
+// Editing checks: drive the core exactly like the UI does, without a terminal.
+// ---------------------------------------------------------------------------
+
+void Press(Core::Session& session, Core::Key kind) {
+    session.Dispatch(Core::InputEvent{.kind = kind});
+}
+
+void TypeText(Core::Session& session, std::u32string_view text) {
+    for (const auto codepoint : text) {
+        Core::InputEvent event{.kind = Core::Key::Character};
+        event.text.push_back(codepoint);
+        session.Dispatch(event);
+    }
+}
+
+/// Type a `:` command and press enter.
+void RunCommand(Core::Session& session, std::string_view command) {
+    TypeText(session, Core::DecodeUtf8(command));
+    Press(session, Core::Key::Enter);
+}
+
+/// Poll a condition on the strand, yielding so detached coroutines can run.
+auto WaitFor(const std::function<bool()>& predicate) -> asio::awaitable<bool> {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (predicate()) {
+            co_return true;
+        }
+        asio::steady_timer timer{co_await asio::this_coro::executor, std::chrono::milliseconds(5)};
+        co_await timer.async_wait(asio::use_awaitable);
+    }
+    co_return predicate();
+}
+
+auto RunEditingChecks(Async::Runtime& runtime, Core::Session& session) -> asio::awaitable<int> {
     int failures = 0;
 
-    print_engines(engines);
+    auto expect = [&failures](std::string_view label, bool passed, const std::string& actual) {
+        if (passed) {
+            std::println("  [ok]   {}", label);
+        } else {
+            std::println("  [FAIL] {} (got '{}')", label, actual);
+            ++failures;
+        }
+    };
+
+    session.SetText("");
+
+    TypeText(session, U"i");
+    TypeText(session, U"héllo 世界");
+    Press(session, Core::Key::Enter);
+    TypeText(session, U"second");
+    Press(session, Core::Key::Escape);
+    expect("insert: text, UTF-8 and a new line", session.Text() == "héllo 世界\nsecond",
+           session.Text());
+
+    TypeText(session, U"x");
+    expect("normal: x deletes the character under the cursor",
+           session.Text() == "héllo 世界\nsecon", session.Text());
+
+    TypeText(session, U"dd");
+    expect("normal: dd deletes the current line", session.Text() == "héllo 世界", session.Text());
+
+    TypeText(session, U"o");
+    TypeText(session, U"third");
+    Press(session, Core::Key::Escape);
+    expect("normal: o opens a line below and enters insert",
+           session.Text() == "héllo 世界\nthird", session.Text());
+
+    TypeText(session, U"A");
+    Press(session, Core::Key::Backspace);
+    TypeText(session, U"d");
+    Press(session, Core::Key::Escape);
+    expect("insert: backspace trims one codepoint", session.Text() == "héllo 世界\nthird",
+           session.Text());
+
+    TypeText(session, U"G");
+    const bool onLastLine = session.Snapshot().cursor.row == 1U;
+    TypeText(session, U"gg");
+    const bool onFirstLine = session.Snapshot().cursor.row == 0U;
+    expect("normal: G / gg jump to the last / first line", onLastLine && onFirstLine,
+           std::format("last={} first={}", onLastLine, onFirstLine));
+
+    // Command line: refusal on a modified buffer, then a clean quit.
+    bool quitRequested = false;
+    session.SetQuitHandler([&quitRequested] { quitRequested = true; });
+
+    TypeText(session, U"i");
+    TypeText(session, U"dirty");
+    Press(session, Core::Key::Escape);
+
+    RunCommand(session, ":q");
+    expect("command: :q refuses to quit a modified buffer",
+           !quitRequested && session.Snapshot().status.starts_with("E37"),
+           session.Snapshot().status);
+
+    RunCommand(session, ":wq");
+    expect("command: :wq without a file name reports E32",
+           !quitRequested && session.Snapshot().status.starts_with("E32"),
+           session.Snapshot().status);
+
+    const auto quit = Core::ParseCommand("q");
+    const auto writeQuit = Core::ParseCommand("wq");
+    const auto force = Core::ParseCommand("q!");
+    const auto bogus = Core::ParseCommand("frobnicate");
+    expect("command: parser maps q/wq/q! and rejects unknown words",
+           quit.kind == Core::CommandKind::Quit && writeQuit.kind == Core::CommandKind::WriteQuit &&
+               force.kind == Core::CommandKind::ForceQuit && !bogus.error.empty(),
+           std::format("q={} wq={} q!={} bogus='{}'", static_cast<int>(quit.kind),
+                       static_cast<int>(writeQuit.kind), static_cast<int>(force.kind),
+                       bogus.error));
+
+    session.SetText("clean");
+    RunCommand(session, ":q");
+    expect("command: :q quits a clean buffer", quitRequested, "quit handler not called");
+
+    // End to end: `:wq` must write through asio, then quit.
+    const auto tempPath = std::filesystem::temp_directory_path() / "kestrel-selftest-edit.txt";
+    std::error_code removeError;
+    std::filesystem::remove(tempPath, removeError);
+
+    {
+        bool quitAfterWrite = false;
+        Core::Session writer{runtime, tempPath};
+        writer.SetQuitHandler([&quitAfterWrite] { quitAfterWrite = true; });
+
+        co_await writer.OpenFile();
+        TypeText(writer, U"i");
+        TypeText(writer, U"written by kestrel");
+        Press(writer, Core::Key::Escape);
+        RunCommand(writer, ":wq");
+
+        // The quit handler is the last thing the save coroutine does, so once it
+        // fires the write is finished and the coroutine has returned.
+        const bool finished = co_await WaitFor([&quitAfterWrite] { return quitAfterWrite; });
+        std::string written;
+        if (finished) {
+            written = co_await Async::ReadTextFile(tempPath.string());
+        }
+        expect("command: :wq writes the file through asio and quits",
+               finished && written == "written by kestrel", written);
+
+        std::filesystem::remove(tempPath, removeError);
+    }
+
+    co_return failures;
+}
+
+auto RunSelfTest(Async::Runtime& runtime, Core::Session& session, Ops::OpRegistry& registry,
+                 const std::vector<Script::EngineInfo>& engines) -> int {
+    int failures = 0;
+
+    PrintEngines(engines);
     for (const auto& engine : engines) {
         if (!engine.available) {
             std::println("  [FAIL] {} is linked but not usable", engine.name);
@@ -115,17 +268,17 @@ auto run_self_test(async::runtime& runtime, core::session& session, ops::registr
         }
     }
 
-    const auto settings = config::default_config();
-    std::string config_error;
-    if (const auto parsed = config::parse_json(config::serialize_json(settings), config_error)) {
-        std::println("config: round-trip ok (tab_width={})", parsed->editor.tab_width);
+    const auto settings = Config::DefaultConfig();
+    std::string configError;
+    if (const auto parsed = Config::ParseJson(Config::SerializeJson(settings), configError)) {
+        std::println("config: round-trip ok (tab_width={})", parsed->editor.tabWidth);
     } else {
-        std::println("config: [FAIL] {}", config_error);
+        std::println("config: [FAIL] {}", configError);
         ++failures;
     }
 
-    const auto initialize = lsp::make_initialize_request(1, "file:///c%3A/work");
-    const auto framed = lsp::frame_message(initialize);
+    const auto initialize = Lsp::MakeInitializeRequest(1, "file:///c%3A/work");
+    const auto framed = Lsp::FrameMessage(initialize);
     std::println("lsp: initialize request {} bytes, framed {} bytes", initialize.size(),
                  framed.size());
     if (initialize.empty() || !framed.starts_with("Content-Length:")) {
@@ -133,14 +286,17 @@ auto run_self_test(async::runtime& runtime, core::session& session, ops::registr
         ++failures;
     }
 
-    const auto text = runtime.await_sync(exercise_ops(registry, session));
+    const auto text = runtime.AwaitSync(ExerciseOps(registry, session));
     if (text == "alpha\nbeta\ngamma") {
-        std::println("ops: {} operation(s) registered, round-trip ok ({} bytes)", registry.size(),
+        std::println("ops: {} operation(s) registered, round-trip ok ({} bytes)", registry.Size(),
                      text.size());
     } else {
         std::println("ops: [FAIL] got unexpected text: {}", text);
         ++failures;
     }
+
+    std::println("editing:");
+    failures += runtime.AwaitSync(RunEditingChecks(runtime, session));
 
     std::println();
     if (failures == 0) {
@@ -154,66 +310,66 @@ auto run_self_test(async::runtime& runtime, core::session& session, ops::registr
 } // namespace
 
 int main(int argc, char** argv) {
-    cli_options options;
+    CliOptions options;
     try {
-        options = parse_cli(argc, argv);
+        options = ParseCli(argc, argv);
     } catch (const std::invalid_argument& error) {
         std::println(stderr, "{}", error.what());
         return 2;
     }
 
-    if (options.show_help) {
-        print_usage();
+    if (options.showHelp) {
+        PrintUsage();
         return 0;
     }
-    if (options.show_version) {
-        std::println("{} {}", kestrel::kProgramName, kestrel::kVersion);
-        return 0;
-    }
-
-    auto engines = script::probe_engines();
-    if (options.show_engines) {
-        print_engines(engines);
+    if (options.showVersion) {
+        std::println("{} {}", kProgramName, kVersion);
         return 0;
     }
 
-    platform::start_logging(platform::default_log_path());
+    auto engines = Script::ProbeEngines();
+    if (options.showEngines) {
+        PrintEngines(engines);
+        return 0;
+    }
+
+    Platform::StartLogging(Platform::DefaultLogPath());
 
     try {
-        async::runtime runtime;
+        Async::Runtime runtime;
 
-        auto settings = config::default_config();
+        auto settings = Config::DefaultConfig();
         if (!options.config.empty()) {
-            settings = runtime.await_sync(config::load(options.config));
+            settings = runtime.AwaitSync(Config::Load(options.config));
         }
         LOG_INFO(quill::Frontend::get_logger("kestrel"), "workers={} theme={}",
-                 runtime.worker_count(), settings.editor.theme);
+                 runtime.WorkerCount(), settings.editor.theme);
 
-        core::session session{runtime, options.file};
-        ops::registry registry;
-        ops::register_builtin_ops(registry);
+        Core::Session session{runtime, options.file};
+        Ops::OpRegistry registry;
+        Ops::RegisterBuiltinOps(registry);
 
-        if (options.self_test) {
-            const auto status = run_self_test(runtime, session, registry, engines);
-            runtime.stop();
-            platform::stop_logging();
+        if (options.selfTest) {
+            const auto status = RunSelfTest(runtime, session, registry, engines);
+            runtime.Stop();
+            Platform::StopLogging();
             return status;
         }
 
         if (!options.file.empty()) {
-            runtime.await_sync(session.open());
+            runtime.AwaitSync(session.OpenFile());
         }
 
-        ui::app application{runtime, session, registry, std::move(engines)};
-        application.run();
+        Ui::App application{runtime, session, registry, std::move(engines)};
+        application.Run();
 
-        runtime.stop();
+        runtime.Stop();
     } catch (const std::exception& error) {
         std::println(stderr, "fatal: {}", error.what());
-        platform::stop_logging();
+        Platform::StopLogging();
         return 1;
     }
 
-    platform::stop_logging();
+    Platform::StopLogging();
     return 0;
 }

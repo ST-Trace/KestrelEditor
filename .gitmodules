@@ -19,3 +19,6 @@
 [submodule "thirdparty/wamr"]
 	path = thirdparty/wamr
 	url = https://github.com/wasm-micro-runtime/wasm-micro-runtime
+[submodule "thirdparty/quill"]
+	path = thirdparty/quill
+	url = https://github.com/odygrd/quill

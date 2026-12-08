@@ -1,0 +1,21 @@
+[submodule "thirdparty/asio"]
+	path = thirdparty/asio
+	url = https://github.com/chriskohlhoff/asio
+[submodule "thirdparty/glaze"]
+	path = thirdparty/glaze
+	url = https://github.com/stephenberry/glaze
+[submodule "thirdparty/lua"]
+	path = thirdparty/lua
+	url = https://github.com/lua/lua
+[submodule "thirdparty/ftxui"]
+	path = thirdparty/ftxui
+	url = https://github.com/ArthurSonzogni/FTXUI
+[submodule "thirdparty/quickjs-ng"]
+	path = thirdparty/quickjs-ng
+	url = https://github.com/quickjs-ng/quickjs
+[submodule "thirdparty/pocketpy"]
+	path = thirdparty/pocketpy
+	url = https://github.com/pocketpy/pocketpy
+[submodule "thirdparty/wamr"]
+	path = thirdparty/wamr
+	url = https://github.com/wasm-micro-runtime/wasm-micro-runtime

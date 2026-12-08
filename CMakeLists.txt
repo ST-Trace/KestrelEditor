@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.30)
 project(KestrelEditor
     VERSION 0.1.0
     DESCRIPTION "Single-binary terminal text editor (TUI) with Vim-style modal editing"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 # ---------------------------------------------------------------------------
@@ -22,7 +22,8 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
-# Single-binary goal: link the MSVC runtime statically by default.
+# Single-file goal: link the MSVC runtime statically (/MT, /MTd) everywhere,
+# third-party libraries included.
 option(KESTREL_STATIC_RUNTIME "Link the MSVC runtime statically (/MT, /MTd)" ON)
 if(MSVC AND KESTREL_STATIC_RUNTIME)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -51,10 +52,13 @@ if(MSVC)
         /Zc:inline
         /EHsc
         /MP
-        # Unreferenced formal parameters are common in TUI/event callbacks.
+        /bigobj
+        # Third-party headers are exposed as SYSTEM includes; keep them quiet.
+        /external:W0
+        /external:anglebrackets
+        # Unreferenced formal parameters are common in event callbacks.
         /wd4100
     )
-
     target_compile_definitions(kestrel_build_options INTERFACE
         UNICODE
         _UNICODE
@@ -73,21 +77,46 @@ endif()
 add_subdirectory(thirdparty)
 
 # ---------------------------------------------------------------------------
-# Targets
+# Editor core: every layer except main()
+#
+#   async/    asio runtime, coroutine helpers, file IO
+#   core/     buffer, editor session, view snapshots
+#   ops/      operation registry exposed to scripts and the TUI
+#   script/   scripting runtimes (lua, quickjs, pocketpy, wasm)
+#   config/   settings model (glaze)
+#   lsp/      LSP protocol model (glaze)
+#   ui/       FTXUI front-end (the only layer allowed to include FTXUI)
+#   platform/ logging (quill) and platform plumbing
 # ---------------------------------------------------------------------------
-add_executable(KestrelEditor
-    src/main.cpp
+add_library(kestrel_core STATIC
+    src/async/runtime.cpp
+    src/async/file.cpp
+    src/core/buffer.cpp
+    src/core/session.cpp
+    src/ops/registry.cpp
+    src/ops/builtin.cpp
+    src/script/engines.cpp
+    src/config/config.cpp
+    src/lsp/protocol.cpp
+    src/ui/app.cpp
+    src/platform/log.cpp
 )
+add_library(Kestrel::core ALIAS kestrel_core)
 
-target_link_libraries(KestrelEditor PRIVATE Kestrel::build_options)
+target_include_directories(kestrel_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
-target_include_directories(KestrelEditor PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/include"
-)
+target_link_libraries(kestrel_core
+    PUBLIC Kestrel::build_options
+    PRIVATE Kestrel::thirdparty)
 
-target_compile_definitions(KestrelEditor PRIVATE
-    KESTREL_VERSION="${PROJECT_VERSION}"
-)
+target_compile_definitions(kestrel_core PUBLIC
+    KESTREL_VERSION="${PROJECT_VERSION}")
+
+# ---------------------------------------------------------------------------
+# Executable
+# ---------------------------------------------------------------------------
+add_executable(KestrelEditor src/main.cpp)
+target_link_libraries(KestrelEditor PRIVATE kestrel_core Kestrel::thirdparty)
 
 set_target_properties(KestrelEditor PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

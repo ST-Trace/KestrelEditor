@@ -1,8 +1,8 @@
-#include "kestrel/core/TextLayout.hpp"
+#include "clavix/core/TextLayout.hpp"
 
-#include "kestrel/core/Utf8.hpp"
+#include "clavix/core/Utf8.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 auto ExpandLine(std::string_view line) -> ExpandedLine {
     ExpandedLine result;
@@ -28,4 +28,4 @@ auto ExpandLine(std::string_view line) -> ExpandedLine {
     return result;
 }
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

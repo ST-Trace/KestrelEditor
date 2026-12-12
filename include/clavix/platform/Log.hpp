@@ -2,7 +2,7 @@
 
 #include <filesystem>
 
-namespace Kestrel::Platform {
+namespace Clavix::Platform {
 
 /// Where the log file lives by default (a per-user temp location, so the repo
 /// stays clean).
@@ -14,4 +14,4 @@ void StartLogging(const std::filesystem::path& logFile);
 
 void StopLogging();
 
-} // namespace Kestrel::Platform
+} // namespace Clavix::Platform

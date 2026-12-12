@@ -1,6 +1,6 @@
-#include "kestrel/async/Runtime.hpp"
+#include "clavix/async/Runtime.hpp"
 
-namespace Kestrel::Async {
+namespace Clavix::Async {
 
 auto Runtime::DefaultWorkerCount() noexcept -> std::size_t {
     const auto hardware = std::thread::hardware_concurrency();
@@ -42,4 +42,4 @@ void Runtime::Stop() noexcept {
     _threads.clear();
 }
 
-} // namespace Kestrel::Async
+} // namespace Clavix::Async

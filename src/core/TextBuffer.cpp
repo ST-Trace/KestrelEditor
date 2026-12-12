@@ -1,6 +1,6 @@
-#include "kestrel/core/TextBuffer.hpp"
+#include "clavix/core/TextBuffer.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 TextBuffer::TextBuffer()
     : _lines{std::string{}} {}
@@ -75,4 +75,4 @@ auto TextBuffer::ToText() const -> std::string {
     return result;
 }
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

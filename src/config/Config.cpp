@@ -1,49 +1,49 @@
-#include "kestrel/config/Config.hpp"
+#include "clavix/config/Config.hpp"
 
-#include "kestrel/async/FileIO.hpp"
+#include "clavix/async/FileIO.hpp"
 
 #include <glaze/glaze.hpp>
 
 #include <system_error>
 
 template <>
-struct glz::meta<Kestrel::Config::EditorOptions> {
-    using T = Kestrel::Config::EditorOptions;
+struct glz::meta<Clavix::Config::EditorOptions> {
+    using T = Clavix::Config::EditorOptions;
     static constexpr auto value = glz::object("theme", &T::theme, "tab_width", &T::tabWidth,
                                               "line_numbers", &T::lineNumbers, "relative_numbers",
                                               &T::relativeNumbers);
 };
 
 template <>
-struct glz::meta<Kestrel::Config::RuntimeOptions> {
-    using T = Kestrel::Config::RuntimeOptions;
+struct glz::meta<Clavix::Config::RuntimeOptions> {
+    using T = Clavix::Config::RuntimeOptions;
     static constexpr auto value = glz::object("worker_threads", &T::workerThreads, "log_to_file",
                                               &T::logToFile);
 };
 
 template <>
-struct glz::meta<Kestrel::Config::LspOptions> {
-    using T = Kestrel::Config::LspOptions;
+struct glz::meta<Clavix::Config::LspOptions> {
+    using T = Clavix::Config::LspOptions;
     static constexpr auto value = glz::object("enabled", &T::enabled, "command", &T::command,
                                               "arguments", &T::arguments);
 };
 
 template <>
-struct glz::meta<Kestrel::Config::ScriptOptions> {
-    using T = Kestrel::Config::ScriptOptions;
+struct glz::meta<Clavix::Config::ScriptOptions> {
+    using T = Clavix::Config::ScriptOptions;
     static constexpr auto value = glz::object("enabled", &T::enabled, "default_engine",
                                               &T::defaultEngine, "module_paths", &T::modulePaths,
                                               "wasm_module_dir", &T::wasmModuleDir);
 };
 
 template <>
-struct glz::meta<Kestrel::Config::Document> {
-    using T = Kestrel::Config::Document;
+struct glz::meta<Clavix::Config::Document> {
+    using T = Clavix::Config::Document;
     static constexpr auto value = glz::object("name", &T::name, "editor", &T::editor, "runtime",
                                               &T::runtime, "lsp", &T::lsp, "script", &T::script);
 };
 
-namespace Kestrel::Config {
+namespace Clavix::Config {
 
 auto DefaultConfig() -> Document {
     return Document{};
@@ -92,4 +92,4 @@ auto Save(const std::filesystem::path& path, const Document& value) -> asio::awa
     co_await Async::WriteTextFile(path.string(), SerializeJson(value));
 }
 
-} // namespace Kestrel::Config
+} // namespace Clavix::Config

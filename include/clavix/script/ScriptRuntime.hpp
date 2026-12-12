@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kestrel/ops/Registry.hpp"
+#include "clavix/ops/Registry.hpp"
 
 #include <asio.hpp>
 
@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-namespace Kestrel::Script {
+namespace Clavix::Script {
 
-/// The two script tiers Kestrel supports.
+/// The two script tiers Clavix supports.
 ///
 ///   * Wasm     -- the fast operation tier: WASM modules compiled ahead of time,
 ///                 driven through WAMR with batched host calls so a whole edit
@@ -72,4 +72,4 @@ public:
 /// so broken linkage fails at startup rather than at the first script run.
 [[nodiscard]] auto ProbeEngines() -> std::vector<EngineInfo>;
 
-} // namespace Kestrel::Script
+} // namespace Clavix::Script

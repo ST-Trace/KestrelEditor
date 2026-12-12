@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Text taken by a yank or a delete, plus the shape it was taken in.
 ///
@@ -20,4 +20,4 @@ struct Register {
     }
 };
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

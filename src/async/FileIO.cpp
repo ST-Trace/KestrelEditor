@@ -1,9 +1,9 @@
-#include "kestrel/async/FileIO.hpp"
+#include "clavix/async/FileIO.hpp"
 
 #include <array>
 #include <system_error>
 
-namespace Kestrel::Async {
+namespace Clavix::Async {
 
 namespace {
 constexpr std::size_t kReadChunk = 64U * 1024U;
@@ -56,4 +56,4 @@ auto WriteTextFile(std::string_view path, std::string_view contents) -> asio::aw
     }
 }
 
-} // namespace Kestrel::Async
+} // namespace Clavix::Async

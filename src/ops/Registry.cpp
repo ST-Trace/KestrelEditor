@@ -1,9 +1,9 @@
-#include "kestrel/ops/Registry.hpp"
+#include "clavix/ops/Registry.hpp"
 
 #include <algorithm>
 #include <utility>
 
-namespace Kestrel::Ops {
+namespace Clavix::Ops {
 
 void OpRegistry::Add(OpDescriptor descriptor, Handler handler) {
     _descriptors.push_back(std::move(descriptor));
@@ -29,4 +29,4 @@ auto OpRegistry::Invoke(OpContext& context, std::string_view name,
                        .error = "unknown operation: " + std::string{name}};
 }
 
-} // namespace Kestrel::Ops
+} // namespace Clavix::Ops

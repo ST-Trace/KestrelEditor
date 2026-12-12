@@ -1,8 +1,8 @@
-#include "kestrel/core/Command.hpp"
+#include "clavix/core/Command.hpp"
 
 #include <format>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 namespace {
 
@@ -58,4 +58,4 @@ auto ParseCommand(std::string_view line) -> Command {
     return {.error = std::format("E492: Not an editor command: {}", body)};
 }
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

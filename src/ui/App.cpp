@@ -1,11 +1,11 @@
-#include "kestrel/ui/App.hpp"
+#include "clavix/ui/App.hpp"
 
-#include "kestrel/async/Runtime.hpp"
-#include "kestrel/core/Session.hpp"
-#include "kestrel/core/TextLayout.hpp"
-#include "kestrel/core/Utf8.hpp"
-#include "kestrel/core/View.hpp"
-#include "kestrel/script/ScriptRuntime.hpp"
+#include "clavix/async/Runtime.hpp"
+#include "clavix/core/Session.hpp"
+#include "clavix/core/TextLayout.hpp"
+#include "clavix/core/Utf8.hpp"
+#include "clavix/core/View.hpp"
+#include "clavix/script/ScriptRuntime.hpp"
 
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace Kestrel::Ui {
+namespace Clavix::Ui {
 
 namespace {
 
@@ -379,4 +379,4 @@ void App::Run() {
     state->_screen.Loop(component);
 }
 
-} // namespace Kestrel::Ui
+} // namespace Clavix::Ui

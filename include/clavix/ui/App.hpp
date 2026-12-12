@@ -3,23 +3,23 @@
 #include <memory>
 #include <vector>
 
-namespace Kestrel::Async {
+namespace Clavix::Async {
 class Runtime;
 }
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 class Session;
 }
 
-namespace Kestrel::Ops {
+namespace Clavix::Ops {
 class OpRegistry;
 }
 
-namespace Kestrel::Script {
+namespace Clavix::Script {
 struct EngineInfo;
 }
 
-namespace Kestrel::Ui {
+namespace Clavix::Ui {
 
 /// FTXUI front-end.
 ///
@@ -49,4 +49,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-} // namespace Kestrel::Ui
+} // namespace Clavix::Ui

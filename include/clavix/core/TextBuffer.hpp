@@ -5,9 +5,9 @@
 #include <string_view>
 #include <vector>
 
-#include "kestrel/core/Utf8.hpp"
+#include "clavix/core/Utf8.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Minimal line-oriented text buffer.
 ///
@@ -43,4 +43,4 @@ private:
     bool _modified{false};
 };
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

@@ -1,11 +1,11 @@
-#include "kestrel/core/Motion.hpp"
+#include "clavix/core/Motion.hpp"
 
 #include <algorithm>
 #include <string>
 
-#include "kestrel/core/Utf8.hpp"
+#include "clavix/core/Utf8.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 namespace {
 
@@ -129,4 +129,4 @@ auto FirstNonBlank(std::string_view line) -> std::size_t {
     return (index < text.size()) ? index : 0;
 }
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

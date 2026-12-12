@@ -9,10 +9,10 @@
 #include <string_view>
 #include <vector>
 
-namespace Kestrel::Config {
+namespace Clavix::Config {
 
 struct EditorOptions {
-    std::string theme{"kestrel-dark"};
+    std::string theme{"clavix-dark"};
     std::int32_t tabWidth{4};
     bool lineNumbers{true};
     bool relativeNumbers{false};
@@ -59,4 +59,4 @@ struct Document {
 
 auto Save(const std::filesystem::path& path, const Document& value) -> asio::awaitable<void>;
 
-} // namespace Kestrel::Config
+} // namespace Clavix::Config

@@ -1,10 +1,10 @@
-#include "kestrel/core/Session.hpp"
-#include "kestrel/ops/Registry.hpp"
+#include "clavix/core/Session.hpp"
+#include "clavix/ops/Registry.hpp"
 
 #include <format>
 #include <string>
 
-namespace Kestrel::Ops {
+namespace Clavix::Ops {
 
 namespace {
 
@@ -96,4 +96,4 @@ void RegisterBuiltinOps(OpRegistry& target) {
                });
 }
 
-} // namespace Kestrel::Ops
+} // namespace Clavix::Ops

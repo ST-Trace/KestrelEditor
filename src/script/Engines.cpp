@@ -1,4 +1,4 @@
-#include "kestrel/script/ScriptRuntime.hpp"
+#include "clavix/script/ScriptRuntime.hpp"
 
 #include <format>
 #include <string>
@@ -17,7 +17,7 @@ extern "C" {
 
 #include <wasm_export.h>
 
-namespace Kestrel::Script {
+namespace Clavix::Script {
 
 namespace {
 
@@ -94,4 +94,4 @@ auto ProbeEngines() -> std::vector<EngineInfo> {
     return engines;
 }
 
-} // namespace Kestrel::Script
+} // namespace Clavix::Script

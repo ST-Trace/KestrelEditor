@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Character classes Vim uses to decide where a word boundary is.
 enum class CharClass : std::uint8_t { Whitespace, Word, Punctuation };
@@ -27,4 +27,4 @@ enum class CharClass : std::uint8_t { Whitespace, Word, Punctuation };
 /// Column of the first non-blank character (`^`).
 [[nodiscard]] auto FirstNonBlank(std::string_view line) -> std::size_t;
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

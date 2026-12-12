@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(KestrelEditor
+project(Clavix
     VERSION 0.1.0
-    DESCRIPTION "Single-binary terminal text editor (TUI) with Vim-style modal editing"
+    DESCRIPTION "Terminal editor with a backend-agnostic canvas front-end"
     LANGUAGES C CXX
 )
 
@@ -24,8 +24,8 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Single-file goal: link the MSVC runtime statically (/MT, /MTd) everywhere,
 # third-party libraries included.
-option(KESTREL_STATIC_RUNTIME "Link the MSVC runtime statically (/MT, /MTd)" ON)
-if(MSVC AND KESTREL_STATIC_RUNTIME)
+option(CLAVIX_STATIC_RUNTIME "Link the MSVC runtime statically (/MT, /MTd)" ON)
+if(MSVC AND CLAVIX_STATIC_RUNTIME)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
@@ -37,12 +37,12 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 # ---------------------------------------------------------------------------
 # Shared compile options
 # ---------------------------------------------------------------------------
-add_library(kestrel_build_options INTERFACE)
-add_library(Kestrel::build_options ALIAS kestrel_build_options)
+add_library(clavix_build_options INTERFACE)
+add_library(Clavix::build_options ALIAS clavix_build_options)
 
 if(MSVC)
     # /std:c++latest is the C++26 mode of the toolset (MSVC 19.44 = VS 2022 17.14).
-    target_compile_options(kestrel_build_options INTERFACE
+    target_compile_options(clavix_build_options INTERFACE
         /std:c++latest
         /W4
         /permissive-
@@ -59,7 +59,7 @@ if(MSVC)
         # Unreferenced formal parameters are common in event callbacks.
         /wd4100
     )
-    target_compile_definitions(kestrel_build_options INTERFACE
+    target_compile_definitions(clavix_build_options INTERFACE
         UNICODE
         _UNICODE
         NOMINMAX
@@ -67,8 +67,8 @@ if(MSVC)
         _CRT_SECURE_NO_WARNINGS
     )
 else()
-    target_compile_features(kestrel_build_options INTERFACE cxx_std_26)
-    target_compile_options(kestrel_build_options INTERFACE -Wall -Wextra -Wpedantic)
+    target_compile_features(clavix_build_options INTERFACE cxx_std_26)
+    target_compile_options(clavix_build_options INTERFACE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -85,10 +85,11 @@ add_subdirectory(thirdparty)
 #   script/   scripting runtimes (lua, quickjs, pocketpy, wasm)
 #   config/   settings model (glaze)
 #   lsp/      LSP protocol model (glaze)
-#   ui/       FTXUI front-end (the only layer allowed to include FTXUI)
+#   ui/       canvas surface + the FTXUI front-end (the only layer that may
+#             include FTXUI, and only until the new backend replaces it)
 #   platform/ logging (quill) and platform plumbing
 # ---------------------------------------------------------------------------
-add_library(kestrel_core STATIC
+add_library(clavix_core STATIC
     src/async/Runtime.cpp
     src/async/FileIO.cpp
     src/core/Utf8.cpp
@@ -102,27 +103,28 @@ add_library(kestrel_core STATIC
     src/script/Engines.cpp
     src/config/Config.cpp
     src/lsp/Protocol.cpp
+    src/ui/Canvas.cpp
     src/ui/App.cpp
     src/platform/Log.cpp
     src/platform/Clipboard.cpp
 )
-add_library(Kestrel::core ALIAS kestrel_core)
+add_library(Clavix::core ALIAS clavix_core)
 
-target_include_directories(kestrel_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(clavix_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
-target_link_libraries(kestrel_core
-    PUBLIC Kestrel::build_options
-    PRIVATE Kestrel::thirdparty)
+target_link_libraries(clavix_core
+    PUBLIC Clavix::build_options
+    PRIVATE Clavix::thirdparty)
 
-target_compile_definitions(kestrel_core PUBLIC
-    KESTREL_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(clavix_core PUBLIC
+    CLAVIX_VERSION="${PROJECT_VERSION}")
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
-add_executable(KestrelEditor src/main.cpp)
-target_link_libraries(KestrelEditor PRIVATE kestrel_core Kestrel::thirdparty)
+add_executable(Clavix src/main.cpp)
+target_link_libraries(Clavix PRIVATE clavix_core Clavix::thirdparty)
 
-set_target_properties(KestrelEditor PROPERTIES
+set_target_properties(Clavix PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )

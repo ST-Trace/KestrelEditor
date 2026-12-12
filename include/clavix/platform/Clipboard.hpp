@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-namespace Kestrel::Platform {
+namespace Clavix::Platform {
 
 /// Read the system clipboard as UTF-8 with `\n` line endings.
 /// Returns an empty string when the clipboard holds no text or cannot be
@@ -14,4 +14,4 @@ namespace Kestrel::Platform {
 /// platforms that expect them. Returns false when the clipboard is busy.
 [[nodiscard]] auto WriteClipboardText(std::string_view text) -> bool;
 
-} // namespace Kestrel::Platform
+} // namespace Clavix::Platform

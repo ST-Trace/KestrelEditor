@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-namespace Kestrel::Async {
+namespace Clavix::Async {
 
-/// Owns the single asio ::io_context that drives Kestrel.
+/// Owns the single asio ::io_context that drives Clavix.
 ///
 /// Threading model:
 ///   * the FTXUI front-end runs on the main thread and never touches editor
@@ -68,4 +68,4 @@ private:
     std::vector<std::thread> _threads;
 };
 
-} // namespace Kestrel::Async
+} // namespace Clavix::Async

@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// UTF-8 helpers shared by the buffer, the session and the front-end.
 ///
@@ -31,4 +31,13 @@ void AppendUtf8(std::string& target, char32_t codepoint);
 /// Drop the last codepoint (used by the command line backspace).
 void RemoveLastCodepoint(std::string& text);
 
-} // namespace Kestrel::Core
+/// Terminal columns a single codepoint occupies: 2 for East Asian wide and
+/// emoji, 0 for combining marks, joiners and variation selectors, 1 otherwise.
+[[nodiscard]] auto CodepointWidth(char32_t codepoint) noexcept -> std::size_t;
+
+/// Total display width of `text` in columns. A line of CJK is twice as wide as
+/// its codepoint count, which is why cursor columns and screen columns are not
+/// the same thing.
+[[nodiscard]] auto DisplayWidth(std::string_view text) noexcept -> std::size_t;
+
+} // namespace Clavix::Core

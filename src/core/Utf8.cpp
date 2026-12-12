@@ -1,6 +1,6 @@
-#include "kestrel/core/Utf8.hpp"
+#include "clavix/core/Utf8.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 namespace {
 
@@ -117,4 +117,68 @@ void RemoveLastCodepoint(std::string& text) {
     }
 }
 
-} // namespace Kestrel::Core
+namespace {
+
+/// Ranges follow the Unicode East Asian Width property (W and F) plus the usual
+/// zero-width blocks: combining marks, joiners and variation selectors. Not a
+/// full wcwidth table -- it covers what shows up in source code and file names.
+[[nodiscard]] constexpr auto IsZeroWidth(char32_t codepoint) noexcept -> bool {
+    return (codepoint >= 0x0300U && codepoint <= 0x036FU) ||
+           (codepoint >= 0x0483U && codepoint <= 0x0489U) ||
+           (codepoint >= 0x0591U && codepoint <= 0x05BDU) ||
+           (codepoint >= 0x0610U && codepoint <= 0x061AU) ||
+           (codepoint >= 0x064BU && codepoint <= 0x065FU) || codepoint == 0x0670U ||
+           (codepoint >= 0x06D6U && codepoint <= 0x06DCU) || codepoint == 0x0E31U ||
+           (codepoint >= 0x0E34U && codepoint <= 0x0E3AU) ||
+           (codepoint >= 0x0E47U && codepoint <= 0x0E4EU) ||
+           (codepoint >= 0x1AB0U && codepoint <= 0x1AFFU) ||
+           (codepoint >= 0x1DC0U && codepoint <= 0x1DFFU) ||
+           (codepoint >= 0x200BU && codepoint <= 0x200FU) ||
+           (codepoint >= 0x20D0U && codepoint <= 0x20F0U) ||
+           (codepoint >= 0x2060U && codepoint <= 0x2064U) ||
+           (codepoint >= 0xFE00U && codepoint <= 0xFE0FU) ||
+           (codepoint >= 0xFE20U && codepoint <= 0xFE2FU) || codepoint == 0xFEFFU ||
+           (codepoint >= 0x1F3FBU && codepoint <= 0x1F3FFU) ||
+           (codepoint >= 0xE0100U && codepoint <= 0xE01EFU);
+}
+
+[[nodiscard]] constexpr auto IsWide(char32_t codepoint) noexcept -> bool {
+    return (codepoint >= 0x1100U && codepoint <= 0x115FU) ||
+           (codepoint >= 0x2E80U && codepoint <= 0x303EU) ||
+           (codepoint >= 0x3041U && codepoint <= 0x33FFU) ||
+           (codepoint >= 0x3400U && codepoint <= 0x4DBFU) ||
+           (codepoint >= 0x4E00U && codepoint <= 0x9FFFU) ||
+           (codepoint >= 0xA000U && codepoint <= 0xA4CFU) ||
+           (codepoint >= 0xA960U && codepoint <= 0xA97FU) ||
+           (codepoint >= 0xAC00U && codepoint <= 0xD7A3U) ||
+           (codepoint >= 0xF900U && codepoint <= 0xFAFFU) ||
+           (codepoint >= 0xFE10U && codepoint <= 0xFE19U) ||
+           (codepoint >= 0xFE30U && codepoint <= 0xFE6FU) ||
+           (codepoint >= 0xFF00U && codepoint <= 0xFF60U) ||
+           (codepoint >= 0xFFE0U && codepoint <= 0xFFE6U) ||
+           (codepoint >= 0x1F300U && codepoint <= 0x1F64FU) ||
+           (codepoint >= 0x1F680U && codepoint <= 0x1F6FFU) ||
+           (codepoint >= 0x1F900U && codepoint <= 0x1F9FFU) ||
+           (codepoint >= 0x20000U && codepoint <= 0x3FFFDU);
+}
+
+} // namespace
+
+auto CodepointWidth(char32_t codepoint) noexcept -> std::size_t {
+    if (IsZeroWidth(codepoint)) {
+        return 0;
+    }
+    return IsWide(codepoint) ? 2 : 1;
+}
+
+auto DisplayWidth(std::string_view text) noexcept -> std::size_t {
+    std::size_t width = 0;
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        width += CodepointWidth(CodepointAt(text, offset));
+        offset += CodepointLength(text, offset);
+    }
+    return width;
+}
+
+} // namespace Clavix::Core

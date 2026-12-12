@@ -1,4 +1,4 @@
-#include "kestrel/platform/Clipboard.hpp"
+#include "clavix/platform/Clipboard.hpp"
 
 #include <string>
 
@@ -6,7 +6,7 @@
 #include <windows.h>
 #endif
 
-namespace Kestrel::Platform {
+namespace Clavix::Platform {
 
 #if defined(_WIN32)
 
@@ -143,4 +143,4 @@ auto WriteClipboardText(std::string_view /*text*/) -> bool {
 
 #endif
 
-} // namespace Kestrel::Platform
+} // namespace Clavix::Platform

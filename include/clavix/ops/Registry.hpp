@@ -9,11 +9,11 @@
 #include <string_view>
 #include <vector>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 class Session;
 }
 
-namespace Kestrel::Ops {
+namespace Clavix::Ops {
 
 /// Everything a host operation is allowed to touch. Script runtimes get an
 /// OpContext, never the editor itself, which is what makes capability checks
@@ -60,4 +60,4 @@ private:
 /// Registers the built-in editor operations.
 void RegisterBuiltinOps(OpRegistry& target);
 
-} // namespace Kestrel::Ops
+} // namespace Clavix::Ops

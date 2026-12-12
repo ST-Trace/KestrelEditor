@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Ex commands understood by the command line.
 enum class CommandKind : std::uint8_t {
@@ -37,4 +37,4 @@ struct Command {
 /// One-line key reference shown by `:help`.
 [[nodiscard]] auto HelpText() -> std::string_view;
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace Kestrel::Async {
+namespace Clavix::Async {
 
 /// Read a whole file with asio's file I/O, never blocking the UI thread.
 /// Throws std::system_error on failure.
@@ -15,4 +15,4 @@ namespace Kestrel::Async {
 /// Throws std::system_error on failure.
 auto WriteTextFile(std::string_view path, std::string_view contents) -> asio::awaitable<void>;
 
-} // namespace Kestrel::Async
+} // namespace Clavix::Async

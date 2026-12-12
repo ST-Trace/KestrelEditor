@@ -1,10 +1,10 @@
-#include "kestrel/core/Session.hpp"
+#include "clavix/core/Session.hpp"
 
-#include "kestrel/async/FileIO.hpp"
-#include "kestrel/core/Motion.hpp"
-#include "kestrel/core/TextLayout.hpp"
-#include "kestrel/core/Utf8.hpp"
-#include "kestrel/platform/Clipboard.hpp"
+#include "clavix/async/FileIO.hpp"
+#include "clavix/core/Motion.hpp"
+#include "clavix/core/TextLayout.hpp"
+#include "clavix/core/Utf8.hpp"
+#include "clavix/platform/Clipboard.hpp"
 
 #include <algorithm>
 #include <format>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 namespace {
 
@@ -1407,4 +1407,4 @@ void Session::EnsureCursorVisible() {
     }
 }
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

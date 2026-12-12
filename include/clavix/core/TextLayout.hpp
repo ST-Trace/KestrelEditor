@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Tab stop width used when a line is drawn. The buffer keeps the real `\t`,
 /// files round-trip untouched, and only the renderer expands it.
@@ -27,4 +27,4 @@ struct ExpandedLine {
 /// the next multiple of kTabWidth.
 [[nodiscard]] auto ExpandLine(std::string_view line) -> ExpandedLine;
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

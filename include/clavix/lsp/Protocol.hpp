@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace Kestrel::Lsp {
+namespace Clavix::Lsp {
 
 /// A small, glaze-serialised subset of the LSP protocol: enough to talk to a
 /// language server over a pipe. The full specification is generated later from
@@ -28,7 +28,7 @@ struct TextDocumentIdentifier {
 };
 
 struct ClientInfo {
-    std::string name{"KestrelEditor"};
+    std::string name{"Clavix"};
     std::string version{"0.1.0"};
 };
 
@@ -64,4 +64,4 @@ struct InitializeParams {
 /// Parse a `position` object out of an arbitrary JSON document.
 [[nodiscard]] auto ParsePosition(std::string_view json) -> std::optional<Position>;
 
-} // namespace Kestrel::Lsp
+} // namespace Clavix::Lsp

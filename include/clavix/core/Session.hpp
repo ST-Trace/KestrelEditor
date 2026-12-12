@@ -10,13 +10,13 @@
 #include <string>
 #include <string_view>
 
-#include "kestrel/async/Runtime.hpp"
-#include "kestrel/core/Command.hpp"
-#include "kestrel/core/Register.hpp"
-#include "kestrel/core/TextBuffer.hpp"
-#include "kestrel/core/View.hpp"
+#include "clavix/async/Runtime.hpp"
+#include "clavix/core/Command.hpp"
+#include "clavix/core/Register.hpp"
+#include "clavix/core/TextBuffer.hpp"
+#include "clavix/core/View.hpp"
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 /// Owns the document and the editing state.
 ///
@@ -191,4 +191,4 @@ private:
     QuitHandler _quitHandler;
 };
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

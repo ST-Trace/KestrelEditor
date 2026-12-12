@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace Kestrel::Core {
+namespace Clavix::Core {
 
 enum class Mode : std::uint8_t {
     Normal,
@@ -103,4 +103,4 @@ struct ViewState {
     CursorPosition selectionEnd;
 };
 
-} // namespace Kestrel::Core
+} // namespace Clavix::Core

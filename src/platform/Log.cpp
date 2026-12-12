@@ -1,4 +1,4 @@
-#include "kestrel/platform/Log.hpp"
+#include "clavix/platform/Log.hpp"
 
 #include <quill/Backend.h>
 #include <quill/Frontend.h>
@@ -8,7 +8,7 @@
 #include <system_error>
 #include <utility>
 
-namespace Kestrel::Platform {
+namespace Clavix::Platform {
 
 auto DefaultLogPath() -> std::filesystem::path {
     std::error_code error;
@@ -16,7 +16,7 @@ auto DefaultLogPath() -> std::filesystem::path {
     if (error) {
         directory = std::filesystem::current_path();
     }
-    return directory / "kestrel" / "kestrel.log";
+    return directory / "clavix" / "clavix.log";
 }
 
 void StartLogging(const std::filesystem::path& logFile) {
@@ -34,7 +34,7 @@ void StartLogging(const std::filesystem::path& logFile) {
         return config;
     }());
 
-    auto* logger = quill::Frontend::create_or_get_logger("kestrel", std::move(sink));
+    auto* logger = quill::Frontend::create_or_get_logger("clavix", std::move(sink));
     LOG_INFO(logger, "logging started at {}", logFile.string());
 }
 
@@ -42,4 +42,4 @@ void StopLogging() {
     quill::Backend::stop();
 }
 
-} // namespace Kestrel::Platform
+} // namespace Clavix::Platform
